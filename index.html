@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Agent 介紹</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+      background: #0f0f1a;
+      color: #e0e0f0;
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    /* ── 投影片容器 ── */
+    .slideshow {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+    }
+
+    .slide {
+      display: none;
+      width: 100%;
+      height: 100%;
+      padding: 52px 80px;
+      flex-direction: column;
+      justify-content: center;
+      position: absolute;
+      top: 0; left: 0;
+      animation: fadeIn 0.5s ease;
+    }
+    .slide.active { display: flex; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── 背景漸層 ── */
+    .slide-1  { background: linear-gradient(135deg, #0d1b2a 0%, #1b2a4a 100%); }
+    .slide-2  { background: linear-gradient(135deg, #1a0d2e 0%, #2e1a4a 100%); }
+    .slide-3  { background: linear-gradient(135deg, #0d2a1a 0%, #1a4a2e 100%); }
+    .slide-4  { background: linear-gradient(135deg, #2a1a0d 0%, #4a2e1a 100%); }
+    .slide-5  { background: linear-gradient(135deg, #0d1a2a 0%, #1a2e4a 100%); }
+    .slide-6  { background: linear-gradient(135deg, #1a0d1a 0%, #3a1a3a 100%); }
+    .slide-7  { background: linear-gradient(135deg, #0d2a2a 0%, #1a4a4a 100%); }
+    /* 新加投影片 8~10 */
+    .slide-8  { background: linear-gradient(135deg, #0a1628 0%, #0f2d4a 50%, #0d3b2e 100%); }
+    .slide-9  { background: linear-gradient(135deg, #1a1028 0%, #2a1545 50%, #1a2a10 100%); }
+    .slide-10 { background: linear-gradient(135deg, #0d0d1f 0%, #1a0a2e 50%, #0a1a1f 100%); }
+    /* 原 8~10 → 11~13 */
+    .slide-11 { background: linear-gradient(135deg, #2a2a0d 0%, #4a4a1a 100%); }
+    .slide-12 { background: linear-gradient(135deg, #1a1a1a 0%, #2e2e4a 100%); }
+    .slide-13 { background: linear-gradient(135deg, #0d1b2a 0%, #1b2a4a 100%); }
+
+    /* ── 文字 ── */
+    .tag {
+      font-size: 0.8rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #7dd3fc;
+      margin-bottom: 16px;
+      opacity: 0.8;
+    }
+    h1 {
+      font-size: clamp(2.4rem, 5vw, 4rem);
+      font-weight: 800;
+      line-height: 1.15;
+      margin-bottom: 24px;
+    }
+    h2 {
+      font-size: clamp(1.8rem, 3.5vw, 2.8rem);
+      font-weight: 700;
+      margin-bottom: 24px;
+    }
+    .accent        { color: #7dd3fc; }
+    .accent-green  { color: #6ee7b7; }
+    .accent-orange { color: #fdba74; }
+    .accent-purple { color: #c4b5fd; }
+    .accent-pink   { color: #f9a8d4; }
+
+    p.lead {
+      font-size: clamp(1rem, 1.8vw, 1.3rem);
+      line-height: 1.8;
+      color: #b0c4de;
+      max-width: 800px;
+    }
+
+    /* ── 卡片 ── */
+    .cards { display: grid; gap: 18px; margin-top: 8px; }
+    .cards-2 { grid-template-columns: repeat(2, 1fr); }
+    .cards-3 { grid-template-columns: repeat(3, 1fr); }
+    .cards-4 { grid-template-columns: repeat(4, 1fr); }
+
+    .card {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px;
+      padding: 24px;
+      backdrop-filter: blur(8px);
+    }
+    .card h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 10px; }
+    .card p, .card li { font-size: 0.92rem; line-height: 1.7; color: #b0c4de; }
+    .card ul { padding-left: 18px; }
+    .card .icon { font-size: 1.8rem; margin-bottom: 10px; }
+
+    /* ── 程式碼 ── */
+    .code-block {
+      background: #0d1117;
+      border: 1px solid rgba(125,211,252,0.2);
+      border-radius: 12px;
+      padding: 20px 24px;
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: clamp(0.72rem, 1.1vw, 0.88rem);
+      line-height: 1.75;
+      overflow-x: auto;
+      margin-top: 14px;
+      color: #e0e0f0;
+    }
+    .kw  { color: #ff79c6; }
+    .fn  { color: #50fa7b; }
+    .str { color: #f1fa8c; }
+    .cm  { color: #6272a4; font-style: italic; }
+    .nb  { color: #8be9fd; }
+
+    /* ── 時間軸 ── */
+    .timeline { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
+    .tl-item { display: flex; align-items: flex-start; gap: 18px; }
+    .tl-dot { width: 13px; height: 13px; border-radius: 50%; background: #7dd3fc; flex-shrink: 0; margin-top: 5px; }
+    .tl-content h4 { font-size: 0.98rem; font-weight: 700; margin-bottom: 3px; }
+    .tl-content p  { font-size: 0.88rem; color: #b0c4de; line-height: 1.6; }
+
+    /* ── 比較表 ── */
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-top: 12px; }
+    th {
+      background: rgba(125,211,252,0.15);
+      padding: 11px 16px;
+      text-align: left;
+      font-weight: 700;
+      color: #7dd3fc;
+      border-bottom: 1px solid rgba(125,211,252,0.3);
+    }
+    td { padding: 9px 16px; border-bottom: 1px solid rgba(255,255,255,0.07); color: #c0d8ee; }
+    tr:hover td { background: rgba(255,255,255,0.04); }
+
+    /* ── 進度條 ── */
+    .progress-bar {
+      position: fixed; bottom: 0; left: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #7dd3fc, #6ee7b7);
+      transition: width 0.4s ease;
+      z-index: 100;
+    }
+
+    /* ── 導覽 ── */
+    .nav {
+      position: fixed; bottom: 24px; right: 32px;
+      display: flex; gap: 12px; z-index: 100;
+    }
+    .nav button {
+      background: rgba(125,211,252,0.15);
+      border: 1px solid rgba(125,211,252,0.4);
+      color: #7dd3fc;
+      padding: 10px 22px; border-radius: 8px;
+      cursor: pointer; font-size: 0.9rem;
+      font-family: inherit; transition: all 0.2s;
+    }
+    .nav button:hover { background: rgba(125,211,252,0.3); transform: translateY(-2px); }
+
+    .counter {
+      position: fixed; bottom: 30px; left: 32px;
+      font-size: 0.85rem; color: rgba(255,255,255,0.35); z-index: 100;
+    }
+
+    /* ── 裝飾 ── */
+    .hero-deco {
+      position: absolute; width: 500px; height: 500px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(125,211,252,0.12) 0%, transparent 70%);
+      top: -100px; right: -100px; pointer-events: none;
+    }
+
+    .badge {
+      display: inline-block; padding: 4px 14px; border-radius: 20px;
+      font-size: 0.78rem; font-weight: 600;
+      margin-right: 8px; margin-bottom: 6px;
+    }
+    .badge-blue   { background: rgba(125,211,252,0.2); color: #7dd3fc; }
+    .badge-green  { background: rgba(110,231,183,0.2); color: #6ee7b7; }
+    .badge-orange { background: rgba(253,186,116,0.2); color: #fdba74; }
+    .badge-purple { background: rgba(196,181,253,0.2); color: #c4b5fd; }
+    .badge-pink   { background: rgba(249,168,212,0.2); color: #f9a8d4; }
+
+    blockquote {
+      border-left: 4px solid #7dd3fc;
+      padding: 14px 22px;
+      background: rgba(125,211,252,0.07);
+      border-radius: 0 12px 12px 0;
+      margin: 14px 0;
+      font-size: 1rem; line-height: 1.8; color: #c0d8ee; font-style: italic;
+    }
+
+    .end-center { text-align: center; align-items: center; }
+    .big-emoji  { font-size: 4rem; margin-bottom: 20px; }
+
+    /* ════════════════════════════════
+       新增：流程箭頭圖
+    ════════════════════════════════ */
+    .flow {
+      display: flex; align-items: center; gap: 0;
+      margin: 18px 0; flex-wrap: nowrap;
+    }
+    .flow-step {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 12px;
+      padding: 14px 16px;
+      text-align: center;
+      flex: 1;
+      min-width: 0;
+    }
+    .flow-step .fs-icon { font-size: 1.5rem; margin-bottom: 5px; }
+    .flow-step .fs-title { font-size: 0.85rem; font-weight: 700; color: #7dd3fc; }
+    .flow-step .fs-desc  { font-size: 0.75rem; color: #8899aa; margin-top: 3px; line-height: 1.4; }
+    .flow-arrow { color: rgba(125,211,252,0.5); font-size: 1.3rem; padding: 0 6px; flex-shrink: 0; }
+
+    /* ════════════════════════════════
+       新增：分析維度分數展示
+    ════════════════════════════════ */
+    .score-row {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 10px;
+    }
+    .score-label { font-size: 0.85rem; color: #b0c4de; width: 70px; flex-shrink: 0; }
+    .score-track {
+      flex: 1; height: 8px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 4px; overflow: hidden;
+    }
+    .score-fill { height: 100%; border-radius: 4px; }
+    .score-num { font-size: 0.82rem; color: #7dd3fc; width: 30px; text-align: right; flex-shrink: 0; }
+
+    /* ════════════════════════════════
+       新增：Demo 影片播放器
+    ════════════════════════════════ */
+    .video-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 860px;
+      margin: 0 auto;
+    }
+    .video-drop-zone {
+      width: 100%; aspect-ratio: 16/9;
+      border: 2px dashed rgba(125,211,252,0.4);
+      border-radius: 16px;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 10px; cursor: pointer;
+      background: rgba(125,211,252,0.04);
+      transition: all 0.2s;
+      color: rgba(125,211,252,0.6);
+      font-size: 0.9rem;
+    }
+    .video-drop-zone:hover, .video-drop-zone.drag-over {
+      border-color: #7dd3fc;
+      background: rgba(125,211,252,0.09);
+      color: #7dd3fc;
+    }
+    .video-drop-zone .vd-icon { font-size: 2.8rem; }
+    .video-player-area {
+      display: none; width: 100%;
+      border-radius: 16px; overflow: hidden;
+      border: 1px solid rgba(125,211,252,0.25);
+      background: #000;
+    }
+    .video-player-area video { width: 100%; max-height: 62vh; display: block; }
+    .video-controls-bar {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 16px;
+      background: rgba(0,0,0,0.6);
+    }
+    .video-controls-bar button {
+      background: rgba(125,211,252,0.15);
+      border: 1px solid rgba(125,211,252,0.3);
+      color: #7dd3fc; padding: 5px 14px;
+      border-radius: 6px; cursor: pointer; font-size: 0.8rem;
+      font-family: inherit;
+    }
+    .video-controls-bar button:hover { background: rgba(125,211,252,0.3); }
+    #video-file-input { display: none; }
+    .video-hint { font-size: 0.78rem; color: rgba(125,211,252,0.5); text-align: center; margin-top: 8px; }
+
+    /* ════════════════════════════════
+       新增：技術架構圖
+    ════════════════════════════════ */
+    .arch-row {
+      display: flex; gap: 14px; align-items: stretch; margin-bottom: 14px;
+    }
+    .arch-box {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      padding: 14px 18px;
+      flex: 1;
+    }
+    .arch-box .ab-title { font-size: 0.8rem; font-weight: 700; color: #7dd3fc; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; }
+    .arch-box .ab-items { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tech-chip {
+      padding: 3px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600;
+    }
+    .chip-blue   { background: rgba(125,211,252,0.15); color: #7dd3fc; }
+    .chip-green  { background: rgba(110,231,183,0.15); color: #6ee7b7; }
+    .chip-orange { background: rgba(253,186,116,0.15); color: #fdba74; }
+    .chip-purple { background: rgba(196,181,253,0.15); color: #c4b5fd; }
+    .chip-pink   { background: rgba(249,168,212,0.15); color: #f9a8d4; }
+
+    /* ── 功能 Tab 示意 ── */
+    .tab-demo {
+      display: flex; gap: 6px; margin-bottom: 10px;
+    }
+    .tab-pill {
+      padding: 5px 14px; border-radius: 20px; font-size: 0.8rem; font-weight: 600;
+      border: 1px solid rgba(255,255,255,0.15); color: #8899aa; cursor: default;
+    }
+    .tab-pill.active-tab { background: rgba(125,211,252,0.2); color: #7dd3fc; border-color: rgba(125,211,252,0.4); }
+
+    /* ── 截圖式功能說明 ── */
+    .feature-preview {
+      background: #0d1117;
+      border: 1px solid rgba(125,211,252,0.2);
+      border-radius: 12px;
+      padding: 18px 20px;
+      flex: 1;
+    }
+    .fp-title { font-size: 0.82rem; font-weight: 700; color: #7dd3fc; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.08em; }
+    .fp-item { display: flex; gap: 10px; margin-bottom: 8px; align-items: flex-start; font-size: 0.85rem; color: #b0c4de; }
+    .fp-dot { width: 6px; height: 6px; border-radius: 50%; background: #6ee7b7; flex-shrink: 0; margin-top: 6px; }
+  </style>
+</head>
+<body>
+
+<div class="slideshow">
+
+  <!-- ══ 投影片 1：封面 ══ -->
+  <div class="slide slide-1 active">
+    <div class="hero-deco"></div>
+    <div class="tag">2026 · AI 技術分享</div>
+    <h1>
+      <span class="accent">AI Agent</span><br>
+      智能代理人時代
+    </h1>
+    <p class="lead">
+      從 Claude、OpenAI 到各式 AI 助手，<br>
+      深入探討 AI Agent 的功能、應用與 Coding 實戰體驗。<br>
+      <span style="color:#6ee7b7;font-size:0.95em;">以實作的 AI 程式碼分析工具作為實例展示。</span>
+    </p>
+    <div style="margin-top:32px;">
+      <span class="badge badge-blue">Claude Code</span>
+      <span class="badge badge-green">ChatGPT</span>
+      <span class="badge badge-orange">Copilot</span>
+      <span class="badge badge-purple">Coding 實戰</span>
+      <span class="badge badge-pink">Demo 專案</span>
+    </div>
+  </div>
+
+  <!-- ══ 投影片 2：什麼是 AI Agent ══ -->
+  <div class="slide slide-2">
+    <div class="tag">基礎概念</div>
+    <h2>什麼是 <span class="accent-purple">AI Agent？</span></h2>
+    <p class="lead" style="margin-bottom:24px;">
+      AI Agent（智能代理人）是能夠<strong>感知環境、規劃決策、自主執行任務</strong>的人工智慧系統，
+      不只是「問答機器人」，而是能主動完成複雜工作流的智慧助手。
+    </p>
+    <div class="cards cards-3">
+      <div class="card">
+        <div class="icon">🧠</div>
+        <h3 class="accent-purple">感知 Perception</h3>
+        <p>讀取文字、程式碼、圖片、網頁等多種輸入，理解上下文與意圖。</p>
+      </div>
+      <div class="card">
+        <div class="icon">🎯</div>
+        <h3 class="accent-purple">規劃 Planning</h3>
+        <p>將複雜目標拆解為子任務，制定多步驟執行計畫，動態調整策略。</p>
+      </div>
+      <div class="card">
+        <div class="icon">⚡</div>
+        <h3 class="accent-purple">行動 Action</h3>
+        <p>呼叫工具、執行程式碼、瀏覽網頁、操作檔案等具體行動。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 投影片 3：Claude ══ -->
+  <div class="slide slide-3">
+    <div class="tag">AI Agent 介紹 #1</div>
+    <h2><span class="accent-green">Claude</span> — Anthropic</h2>
+    <div class="cards cards-2">
+      <div class="card">
+        <h3 class="accent-green">核心特色</h3>
+        <ul>
+          <li>Constitutional AI，強調安全與誠實</li>
+          <li>超長上下文視窗（200K tokens）</li>
+          <li>Claude Code：終端機內直接操作程式碼</li>
+          <li>Artifacts：即時生成可運行的 HTML/JS</li>
+          <li>多輪對話記憶與專案管理</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 class="accent-green">模型系列</h3>
+        <ul>
+          <li><strong>Opus 4.6</strong> — 最強推理，複雜任務</li>
+          <li><strong>Sonnet 4.6</strong> — 速度與能力平衡</li>
+          <li><strong>Haiku 4.5</strong> — 輕量快速，高頻使用</li>
+        </ul>
+        <p style="margin-top:10px;">擅長：長文分析、程式碼生成、系統設計、安全稽核</p>
+      </div>
+    </div>
+    <div class="code-block" style="margin-top:16px; padding:12px 18px;">
+      <span class="kw">import</span> anthropic &nbsp;&nbsp;
+      <span class="cm"># Claude SDK 範例</span><br>
+      client = anthropic.<span class="fn">Anthropic</span>()<br>
+      msg = client.messages.<span class="fn">create</span>(model=<span class="str">"claude-sonnet-4-6"</span>, max_tokens=<span class="nb">1024</span>, messages=[{<span class="str">"role"</span>:<span class="str">"user"</span>, <span class="str">"content"</span>:<span class="str">"Hello!"</span>}])
+    </div>
+  </div>
+
+  <!-- ══ 投影片 4：ChatGPT / OpenAI ══ -->
+  <div class="slide slide-4">
+    <div class="tag">AI Agent 介紹 #2</div>
+    <h2><span class="accent-orange">ChatGPT</span> — OpenAI</h2>
+    <div class="cards cards-2">
+      <div class="card">
+        <h3 class="accent-orange">核心特色</h3>
+        <ul>
+          <li>GPT-4o 多模態：文字、圖片、語音一體</li>
+          <li>DALL·E 圖像生成整合</li>
+          <li>Canvas 協作寫作與程式碼編輯介面</li>
+          <li>Custom GPTs：打造個人化 AI 助手</li>
+          <li>Function Calling 工具整合</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 class="accent-orange">模型系列</h3>
+        <ul>
+          <li><strong>GPT-4o</strong> — 旗艦多模態模型</li>
+          <li><strong>o3 / o3-mini</strong> — 深度推理模型</li>
+          <li><strong>GPT-4o-mini</strong> — 輕量高效</li>
+        </ul>
+        <p style="margin-top:10px;">擅長：創意寫作、圖像理解、語音互動、廣泛工具整合</p>
+      </div>
+    </div>
+    <div class="code-block" style="margin-top:16px; padding:12px 18px;">
+      <span class="kw">from</span> openai <span class="kw">import</span> OpenAI &nbsp;
+      <span class="cm"># OpenAI SDK 範例</span><br>
+      client = <span class="fn">OpenAI</span>()<br>
+      resp = client.chat.completions.<span class="fn">create</span>(model=<span class="str">"gpt-4o"</span>, messages=[{<span class="str">"role"</span>:<span class="str">"user"</span>, <span class="str">"content"</span>:<span class="str">"Hello!"</span>}])
+    </div>
+  </div>
+
+  <!-- ══ 投影片 5：其他 AI Agent ══ -->
+  <div class="slide slide-5">
+    <div class="tag">AI Agent 介紹 #3</div>
+    <h2>其他主流 <span class="accent">AI Agent</span></h2>
+    <div class="cards cards-3">
+      <div class="card">
+        <div class="icon">🤖</div>
+        <h3 class="accent">GitHub Copilot</h3>
+        <p>深度整合 VS Code，即時補全、Chat 對話、PR 審查，由 GPT-4o 驅動。</p>
+      </div>
+      <div class="card">
+        <div class="icon">🔮</div>
+        <h3 class="accent">Gemini</h3>
+        <p>Google DeepMind 出品，1M token 超長上下文，整合 Google 服務生態。</p>
+      </div>
+      <div class="card">
+        <div class="icon">🦙</div>
+        <h3 class="accent">Llama / Ollama</h3>
+        <p>Meta 開源模型，可本機執行，完全離線，適合隱私敏感場景。</p>
+      </div>
+      <div class="card">
+        <div class="icon">🌊</div>
+        <h3 class="accent">Cursor</h3>
+        <p>AI-first 程式碼編輯器，可切換多個模型，強大的 Codebase 理解能力。</p>
+      </div>
+      <div class="card">
+        <div class="icon">🔍</div>
+        <h3 class="accent">Perplexity</h3>
+        <p>AI 搜尋引擎，即時網路查詢 + 摘要，附引用來源，減少幻覺。</p>
+      </div>
+      <div class="card">
+        <div class="icon">🦾</div>
+        <h3 class="accent">OpenClaw</h3>
+        <p>可自託管的個人 AI Agent，本機執行、瀏覽器控制、檔案系統存取，整合 Claude/GPT/本地模型，支援 50+ 應用程式。</p>
+        <p style="margin-top:8px;color:#f9a8d4;font-size:0.85rem;">⚠️ 缺點：即使簡單任務也消耗大量 token，API 費用偏高，長期使用成本需評估。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 投影片 6：功能比較 ══ -->
+  <div class="slide slide-6">
+    <div class="tag">深度比較</div>
+    <h2>主流 AI Agent <span class="accent-purple">功能比較</span></h2>
+    <table>
+      <thead>
+        <tr>
+          <th>功能</th><th>Claude</th><th>ChatGPT</th><th>Gemini</th><th>Copilot</th><th style="color:#6ee7b7;">OpenClaw</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>程式碼生成</td><td>⭐⭐⭐⭐⭐</td><td>⭐⭐⭐⭐⭐</td><td>⭐⭐⭐⭐</td><td>⭐⭐⭐⭐⭐</td><td>⭐⭐⭐⭐</td></tr>
+        <tr><td>長文件分析</td><td>⭐⭐⭐⭐⭐</td><td>⭐⭐⭐⭐</td><td>⭐⭐⭐⭐⭐</td><td>⭐⭐⭐</td><td>⭐⭐⭐⭐</td></tr>
+        <tr><td>圖像理解</td><td>⭐⭐⭐⭐</td><td>⭐⭐⭐⭐⭐</td><td>⭐⭐⭐⭐⭐</td><td>⭐⭐⭐⭐</td><td>⭐⭐⭐</td></tr>
+        <tr><td>瀏覽器 / 系統控制</td><td>⭐⭐⭐⭐⭐</td><td>⭐⭐⭐</td><td>⭐⭐⭐</td><td>⭐⭐⭐</td><td style="color:#6ee7b7;font-weight:700;">⭐⭐⭐⭐⭐</td></tr>
+        <tr><td>隱私 / 資料主權</td><td>⭐⭐⭐⭐</td><td>⭐⭐⭐</td><td>⭐⭐⭐</td><td>⭐⭐⭐</td><td style="color:#6ee7b7;font-weight:700;">⭐⭐⭐⭐⭐</td></tr>
+        <tr><td>IDE 整合</td><td>⭐⭐⭐⭐⭐</td><td>⭐⭐⭐</td><td>⭐⭐⭐</td><td>⭐⭐⭐⭐⭐</td><td>⭐⭐⭐</td></tr>
+        <tr><td>本機執行</td><td>❌</td><td>❌</td><td>❌</td><td>❌</td><td style="color:#6ee7b7;font-weight:700;">✅ 原生支援</td></tr>
+        <tr><td>使用成本</td><td>按量付費</td><td>按量付費</td><td>有免費額度</td><td>訂閱制</td><td style="color:#f9a8d4;font-weight:700;">⚠️ Token 消耗高</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ══ 投影片 7：Coding 實戰流程 ══ -->
+  <div class="slide slide-7">
+    <div class="tag">Coding 實戰</div>
+    <h2><span class="accent-green">AI Agent</span> 輔助開發流程</h2>
+    <div class="cards cards-2">
+      <div class="card">
+        <h3 class="accent-green">開發工作流</h3>
+        <div class="timeline" style="margin-top:12px;">
+          <div class="tl-item">
+            <div class="tl-dot" style="background:#6ee7b7;"></div>
+            <div class="tl-content">
+              <h4>需求描述</h4>
+              <p>用自然語言描述需求，AI 產出架構建議與程式框架</p>
+            </div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot" style="background:#6ee7b7;"></div>
+            <div class="tl-content">
+              <h4>程式碼生成</h4>
+              <p>AI 撰寫函式、類別、API 路由，人工審閱調整</p>
+            </div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot" style="background:#6ee7b7;"></div>
+            <div class="tl-content">
+              <h4>Debug 協助</h4>
+              <p>貼上錯誤訊息，AI 分析根因並提出修正方案</p>
+            </div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot" style="background:#6ee7b7;"></div>
+            <div class="tl-content">
+              <h4>Code Review</h4>
+              <p>AI 審查安全漏洞、效能問題、程式碼品質 → 本次 Demo 即示範此環節</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3 class="accent-green">實際程式碼範例</h3>
+        <div class="code-block" style="margin-top:10px; font-size:0.76rem;">
+<span class="cm"># 讓 AI 幫你寫 API</span><br>
+<span class="kw">from</span> fastapi <span class="kw">import</span> FastAPI<br>
+<span class="kw">from</span> pydantic <span class="kw">import</span> BaseModel<br>
+<br>
+app = <span class="fn">FastAPI</span>()<br>
+<br>
+<span class="kw">class</span> <span class="nb">ChatRequest</span>(BaseModel):<br>
+&nbsp;&nbsp;message: <span class="nb">str</span><br>
+<br>
+@app.<span class="fn">post</span>(<span class="str">"/chat"</span>)<br>
+<span class="kw">async def</span> <span class="fn">chat</span>(req: <span class="nb">ChatRequest</span>):<br>
+&nbsp;&nbsp;<span class="cm"># AI 生成的完整業務邏輯</span><br>
+&nbsp;&nbsp;<span class="kw">return</span> {<span class="str">"reply"</span>: <span class="fn">process</span>(req.message)}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 投影片 8：實戰專案 — 介紹 ══ -->
+  <div class="slide slide-8">
+    <div class="tag">實戰專案</div>
+    <h2>
+      <span class="accent-green">AI 程式碼分析工具</span>
+      <span style="font-size:1.4rem;font-weight:400;color:#8899aa;margin-left:12px;">— 本次 Demo</span>
+    </h2>
+
+    <!-- 流程圖 -->
+    <div class="flow">
+      <div class="flow-step">
+        <div class="fs-icon">📂</div>
+        <div class="fs-title">上傳 / 貼上</div>
+        <div class="fs-desc">程式碼檔案或直接輸入</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="fs-icon">🌐</div>
+        <div class="fs-title">Node.js 後端</div>
+        <div class="fs-desc">Express API 伺服器</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="fs-icon">🤖</div>
+        <div class="fs-title">GPT-4o 分析</div>
+        <div class="fs-desc">OpenAI API 深度審查</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="fs-icon">📊</div>
+        <div class="fs-title">結構化報告</div>
+        <div class="fs-desc">JSON → 互動式 UI</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="fs-icon">📝</div>
+        <div class="fs-title">繁體中文</div>
+        <div class="fs-desc">具體改善建議</div>
+      </div>
+    </div>
+
+    <div class="cards cards-3" style="margin-top:10px;">
+      <div class="card">
+        <div class="icon">🎯</div>
+        <h3 class="accent-green">解決的問題</h3>
+        <ul>
+          <li>程式碼寫完後缺乏客觀回饋</li>
+          <li>不知道哪裡可以改善</li>
+          <li>複雜度與冗餘難以自覺</li>
+          <li>學習成長方向不明確</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="icon">✨</div>
+        <h3 class="accent-green">分析四大面向</h3>
+        <ul>
+          <li>🛠 <strong>改善建議</strong>：高/中/低優先排序</li>
+          <li>♻️ <strong>冗餘分析</strong>：多餘邏輯與判斷</li>
+          <li>📈 <strong>複雜度評估</strong>：低/中/高/極高</li>
+          <li>📚 <strong>學習建議</strong>：針對性成長方向</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="icon">🏗️</div>
+        <h3 class="accent-green">技術亮點</h3>
+        <ul>
+          <li>支援 20+ 程式語言</li>
+          <li>拖放上傳 / 自動語言偵測</li>
+          <li>五維度量化評分</li>
+          <li>含改善範例程式碼</li>
+          <li>一鍵複製文字報告</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 投影片 9：技術架構與功能展示 ══ -->
+  <div class="slide slide-9">
+    <div class="tag">技術深度</div>
+    <h2>架構設計 &amp; <span class="accent-purple">功能展示</span></h2>
+
+    <div style="display:flex;gap:18px;align-items:flex-start;">
+      <!-- 左：技術架構 -->
+      <div style="flex:1;">
+        <div class="arch-row">
+          <div class="arch-box">
+            <div class="ab-title">前端 Frontend</div>
+            <div class="ab-items">
+              <span class="tech-chip chip-blue">HTML5</span>
+              <span class="tech-chip chip-blue">CSS3</span>
+              <span class="tech-chip chip-blue">Vanilla JS</span>
+              <span class="tech-chip chip-green">Drag &amp; Drop</span>
+              <span class="tech-chip chip-green">File Upload</span>
+            </div>
+          </div>
+        </div>
+        <div class="arch-row">
+          <div class="arch-box">
+            <div class="ab-title">後端 Backend</div>
+            <div class="ab-items">
+              <span class="tech-chip chip-orange">Node.js v24</span>
+              <span class="tech-chip chip-orange">Express 4</span>
+              <span class="tech-chip chip-orange">dotenv</span>
+              <span class="tech-chip chip-purple">RESTful API</span>
+            </div>
+          </div>
+        </div>
+        <div class="arch-row">
+          <div class="arch-box">
+            <div class="ab-title">AI 核心</div>
+            <div class="ab-items">
+              <span class="tech-chip chip-pink">OpenAI SDK</span>
+              <span class="tech-chip chip-pink">GPT-4o</span>
+              <span class="tech-chip chip-pink">Structured JSON</span>
+              <span class="tech-chip chip-green">繁體中文輸出</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 評分維度 -->
+        <div style="margin-top:10px;font-size:0.8rem;color:#7dd3fc;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:8px;">五維評分示意</div>
+        <div class="score-row"><span class="score-label">可讀性</span><div class="score-track"><div class="score-fill" style="width:78%;background:linear-gradient(90deg,#6ee7b7,#7dd3fc)"></div></div><span class="score-num">78</span></div>
+        <div class="score-row"><span class="score-label">維護性</span><div class="score-track"><div class="score-fill" style="width:65%;background:linear-gradient(90deg,#fdba74,#6ee7b7)"></div></div><span class="score-num">65</span></div>
+        <div class="score-row"><span class="score-label">效能</span><div class="score-track"><div class="score-fill" style="width:82%;background:linear-gradient(90deg,#6ee7b7,#7dd3fc)"></div></div><span class="score-num">82</span></div>
+        <div class="score-row"><span class="score-label">安全性</span><div class="score-track"><div class="score-fill" style="width:55%;background:linear-gradient(90deg,#f9a8d4,#fdba74)"></div></div><span class="score-num">55</span></div>
+      </div>
+
+      <!-- 右：功能展示 -->
+      <div style="flex:1;">
+        <div class="feature-preview">
+          <div class="fp-title">分析結果 UI</div>
+          <div class="tab-demo">
+            <span class="tab-pill active-tab">總覽</span>
+            <span class="tab-pill">改善建議</span>
+            <span class="tab-pill">冗餘分析</span>
+            <span class="tab-pill">學習建議</span>
+          </div>
+          <div class="fp-item"><div class="fp-dot"></div>五維評分卡 + 動態進度條</div>
+          <div class="fp-item"><div class="fp-dot"></div>複雜度等級（低/中/高/極高）</div>
+          <div class="fp-item"><div class="fp-dot"></div>程式碼優點列表</div>
+        </div>
+        <div class="feature-preview" style="margin-top:12px;">
+          <div class="fp-title">改善建議 格式</div>
+          <div class="fp-item"><div class="fp-dot" style="background:#f9a8d4"></div>🔴 高優先：安全性漏洞 / 邏輯錯誤</div>
+          <div class="fp-item"><div class="fp-dot" style="background:#fdba74"></div>🟡 中優先：效能改善 / 架構建議</div>
+          <div class="fp-item"><div class="fp-dot" style="background:#6ee7b7"></div>🟢 低優先：命名規範 / 可讀性</div>
+          <div class="fp-item"><div class="fp-dot"></div>每項附具體改善範例程式碼</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 投影片 10：Demo 影片 ══ -->
+  <div class="slide slide-10">
+    <div class="tag">實際演示</div>
+    <h2 style="margin-bottom:14px;"><span class="accent">Demo</span> 影片展示</h2>
+
+    <div class="video-wrapper">
+      <!-- 拖放區（未載入影片時顯示） -->
+      <div class="video-drop-zone" id="video-drop-zone"
+           onclick="document.getElementById('video-file-input').click()">
+        <div class="vd-icon">🎬</div>
+        <div style="font-weight:600;">拖放 Demo 影片至此，或點擊選擇檔案</div>
+        <div style="font-size:0.78rem;opacity:0.7;">支援 MP4、WebM、MOV 等格式</div>
+      </div>
+
+      <!-- 影片播放區（載入後顯示） -->
+      <div class="video-player-area" id="video-player-area">
+        <video id="demo-video" controls></video>
+        <div class="video-controls-bar">
+          <button onclick="document.getElementById('demo-video').currentTime=0;document.getElementById('demo-video').play()">▶ 重播</button>
+          <button onclick="changeVideoFile()">🔄 換影片</button>
+          <span style="font-size:0.78rem;color:rgba(125,211,252,0.6);margin-left:auto;">AI 程式碼分析工具 Demo</span>
+        </div>
+      </div>
+
+      <input type="file" id="video-file-input" accept="video/*" onchange="loadVideoFile(this)">
+      <div class="video-hint">💡 影片僅在本機載入，不會上傳至任何伺服器</div>
+    </div>
+  </div>
+
+  <!-- ══ 投影片 11：使用心得（原第 8 張）══ -->
+  <div class="slide slide-11">
+    <div class="tag">個人心得</div>
+    <h2>使用 AI Agent <span class="accent-orange">心得分享</span></h2>
+    <div class="cards cards-2" style="margin-bottom:18px;">
+      <div class="card">
+        <h3 class="accent-orange">🎉 優點</h3>
+        <ul>
+          <li>大幅縮短從 0 到 1 的開發時間</li>
+          <li>Debug 效率提升 3~5 倍</li>
+          <li>學習新技術的最佳夥伴</li>
+          <li>不同 AI 各有強項，可互補使用</li>
+          <li>24/7 隨時可用，不需等待</li>
+          <li><strong>本次實作：</strong>全程由 Claude Code 輔助完成</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 class="accent-orange">⚠️ 注意事項</h3>
+        <ul>
+          <li>AI 偶爾「幻覺」，輸出需人工驗證</li>
+          <li>複雜業務邏輯仍需深度理解</li>
+          <li>敏感資料（API Key）不應直接貼入 AI</li>
+          <li>版權與授權問題需留意</li>
+          <li>過度依賴可能影響學習深度</li>
+        </ul>
+      </div>
+    </div>
+    <blockquote>
+      「AI Agent 不是來取代工程師的，而是讓工程師能專注在真正需要創造力的事情上。
+      把重複性工作交給 AI，把思考與判斷留給自己。
+      就像本次 Demo 專案一樣——AI 幫你找問題，成長靠自己。」
+    </blockquote>
+  </div>
+
+  <!-- ══ 投影片 12：最佳實踐（原第 9 張）══ -->
+  <div class="slide slide-12">
+    <div class="tag">進階技巧</div>
+    <h2>AI Agent <span class="accent">最佳實踐</span></h2>
+    <div class="cards cards-3">
+      <div class="card">
+        <div class="icon">✍️</div>
+        <h3 class="accent">精確 Prompt</h3>
+        <p>提供具體的背景、語言、框架版本、期望輸出格式，越精確越好。</p>
+      </div>
+      <div class="card">
+        <div class="icon">🔄</div>
+        <h3 class="accent">迭代對話</h3>
+        <p>不滿意就繼續追問、要求修改，保持同一個對話脈絡效果更好。</p>
+      </div>
+      <div class="card">
+        <div class="icon">🧩</div>
+        <h3 class="accent">拆解任務</h3>
+        <p>大任務分小步驟，每步確認後再進行，避免一次要求太多。</p>
+      </div>
+      <div class="card">
+        <div class="icon">🔀</div>
+        <h3 class="accent">多模型交叉驗證</h3>
+        <p>重要決策用不同 AI 交叉確認，比較各自的建議與分析。</p>
+      </div>
+      <div class="card">
+        <div class="icon">📋</div>
+        <h3 class="accent">提供範例</h3>
+        <p>給 AI 看現有程式碼風格範例，輸出更貼近專案標準。</p>
+      </div>
+      <div class="card">
+        <div class="icon">🛡️</div>
+        <h3 class="accent">審查輸出</h3>
+        <p>永遠 Review AI 生成的程式碼，特別是安全性、邊界條件、效能。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 投影片 13：結語（原第 10 張）══ -->
+  <div class="slide slide-13 end-center">
+    <div class="big-emoji">🚀</div>
+    <div class="tag" style="text-align:center;">結語</div>
+    <h2 style="text-align:center;">
+      擁抱 <span class="accent">AI Agent</span>，<br>成為更強的開發者
+    </h2>
+    <p class="lead" style="text-align:center; margin:20px auto;">
+      AI Agent 時代已經到來。<br>
+      善用工具、持續學習、保持判斷力，<br>
+      才是在這個時代脫穎而出的關鍵。
+    </p>
+    <p style="color:#6ee7b7;font-size:0.95rem;margin-top:8px;text-align:center;">
+      本次實作示範：用 AI 寫工具 → 用工具學程式 → 形成正向循環 ♻️
+    </p>
+    <div style="margin-top:28px;">
+      <span class="badge badge-blue">Claude Code</span>
+      <span class="badge badge-green">ChatGPT</span>
+      <span class="badge badge-orange">GitHub Copilot</span>
+      <span class="badge badge-purple">Gemini</span>
+      <span class="badge badge-pink">AI 程式碼分析工具</span>
+    </div>
+    <p style="margin-top:32px; color:rgba(255,255,255,0.3); font-size:0.82rem;">
+      按 ← → 鍵或點擊按鈕切換投影片 &nbsp;·&nbsp; 共 13 張
+    </p>
+  </div>
+
+</div><!-- /slideshow -->
+
+<!-- ══ 進度條 & 導覽 ══ -->
+<div class="progress-bar" id="progress"></div>
+<div class="counter" id="counter">1 / 13</div>
+<div class="nav">
+  <button onclick="changeSlide(-1)">← 上一頁</button>
+  <button onclick="changeSlide(1)">下一頁 →</button>
+</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const total  = slides.length;
+  let current  = 0;
+
+  function showSlide(n) {
+    slides[current].classList.remove('active');
+    current = (n + total) % total;
+    slides[current].classList.add('active');
+    document.getElementById('progress').style.width = ((current + 1) / total * 100) + '%';
+    document.getElementById('counter').textContent = (current + 1) + ' / ' + total;
+  }
+
+  function changeSlide(dir) { showSlide(current + dir); }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') changeSlide(1);
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')  changeSlide(-1);
+  });
+
+  document.getElementById('progress').style.width = (1 / total * 100) + '%';
+
+  // ── Demo 影片播放器 ──
+  function loadVideoFile(input) {
+    const file = input.files[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const video = document.getElementById('demo-video');
+    video.src = url;
+    document.getElementById('video-drop-zone').style.display = 'none';
+    document.getElementById('video-player-area').style.display = 'block';
+    video.play();
+  }
+
+  function changeVideoFile() {
+    document.getElementById('video-file-input').click();
+  }
+
+  // 拖放影片
+  const vdz = document.getElementById('video-drop-zone');
+  ['dragenter','dragover'].forEach(evt => {
+    vdz.addEventListener(evt, e => { e.preventDefault(); vdz.classList.add('drag-over'); });
+  });
+  ['dragleave','drop'].forEach(evt => {
+    vdz.addEventListener(evt, e => { e.preventDefault(); vdz.classList.remove('drag-over'); });
+  });
+  vdz.addEventListener('drop', e => {
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('video/')) {
+      loadVideoFile({ files: [file] });
+    }
+  });
+</script>
+</body>
+</html>
